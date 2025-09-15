@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CafeBoard • Family Org Manager (Demo)</title>
+<style>
+  :root{--bg:#f6f8fb;--card:#fff;--muted:#64748b;--accent:#2563eb;--ok:#16a34a;--danger:#ef4444;--line:#e6eefb}
+  body{margin:0;font-family:Inter, "Noto Sans Thai", system-ui;background:var(--bg);color:#0b1224}
+  .wrap{max-width:1200px;margin:16px auto;padding:12px}
+  header{display:flex;align-items:center;gap:12px}
+  .logo{width:56px;height:56px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#60a5fa);color:white;display:grid;place-items:center;font-weight:800}
+  .grid{display:grid;grid-template-columns:360px 1fr;gap:12px;margin-top:12px}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+  button{padding:8px 10px;border-radius:8px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:inherit}
+  input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#fff}
+  .muted{color:var(--muted);font-size:13px}
+  .hr{height:1px;background:var(--line);margin:10px 0}
+  .log{max-height:320px;overflow:auto;padding:8px;border-radius:8px;border:1px dashed var(--line);background:#fbfdff}
+  .task{border:1px solid var(--line);padding:8px;border-radius:8px;background:linear-gradient(180deg,#fff,#fbfdff);margin-bottom:8px}
+  .ok{color:var(--ok);font-weight:700}
+  .danger{color:var(--danger);font-weight:700}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px;border-bottom:1px solid #f0f6ff}
+  .small{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">CB</div>
+    <div>
+      <div style="font-weight:800">CafeBoard • ระบบสั่งงาน (Demo)</div>
+      <div class="small">ล็อกอินผ่าน Wi-Fi ที่อนุญาต • พนักงาน/หัวหน้า/ลูกค้า</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Left: Login / Network Test / Order (Customer) -->
+    <div class="card">
+      <h3>เข้าสู่ระบบพนักงาน / หัวหน้า</h3>
+      <div class="small muted">ระบบจะทดสอบเครือข่ายก่อนยอมให้ล็อกอิน (จำลอง)</div>
+
+      <label style="margin-top:8px">Local Token URL (ถ้ามี)</label>
+      <input id="localTokenUrl" placeholder="เช่น http://192.168.50.10:8080/ping">
+
+      <label style="margin-top:8px">Allowed Public IP / CIDR (คั่นด้วย ,)</label>
+      <input id="allowedPublic" placeholder="เช่น 203.0.113.0/24,198.51.100.14">
+
+      <div class="hr"></div>
+
+      <label>Employee ID</label>
+      <select id="loginEmp"></select>
+      <label style="margin-top:8px">Password</label>
+      <input id="loginPw" type="password" placeholder="รหัส demo เช่น 1111 / MGR">
+
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="btnLogin">Login (ตรวจเครือข่าย)</button>
+        <button id="btnNetTest" class="btn-ghost">ทดสอบเครือข่าย</button>
+      </div>
+      <div id="loginMsg" style="margin-top:8px" class="small muted"></div>
+
+      <div class="hr"></div>
+
+      <h4>ลูกค้า: สั่งเมนู</h4>
+      <div class="small muted">สั่งแล้วจะกลายเป็นงานของฝ่าย Barista/Kitchen</div>
+      <label>เลือกเมนู</label>
+      <select id="menuSelect">
+        <option value="Americano">Americano</option>
+        <option value="Latte">Latte</option>
+        <option value="Cappuccino">Cappuccino</option>
+        <option value="Espresso">Espresso</option>
+        <option value="Cake">Cake slice</option>
+        <option value="Sandwich">Sandwich</option>
+      </select>
+      <label style="margin-top:6px">หมายเหตุ / ชื่อผู้สั่ง</label>
+      <input id="custName" placeholder="ชื่อลูกค้า (ไม่บังคับ)">
+      <label style="margin-top:6px">ส่งให้ (role)</label>
+      <select id="assignRole">
+        <option value="barista">Barista</option>
+        <option value="kitchen">Kitchen</option>
+      </select>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="btnPlaceOrder">สั่งเมนู (สร้างงาน)</button>
+        <button id="btnSeed" class="btn-ghost">เติมข้อมูลตัวอย่าง</button>
+      </div>
+      <div class="hr"></div>
+
+      <div class="small muted">หมายเหตุความปลอดภัย: เบราว์เซอร์ไม่สามารถอ่าน SSID ตรงๆ — โซลูชัน production ควรทำการตรวจและยืนยันฝั่งเซิร์ฟเวอร์</div>
+    </div>
+
+    <!-- Right: Dashboards -->
+    <div>
+      <!-- Employee Dashboard -->
+      <div id="empPanel" class="card" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-weight:800" id="empTitle"></div>
+            <div class="small muted" id="empRole"></div>
+            <div class="small muted" id="todayStr"></div>
+          </div>
+          <div style="text-align:right">
+            <div id="netBadge" class="small muted"></div>
+            <div style="margin-top:8px"><button id="btnSignOut" class="btn-ghost">Sign out</button></div>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="btnCheckInEmp">Check-in</button>
+          <button id="btnCheckOutEmp" class="btn-ghost">Check-out</button>
+          <div class="small muted">สถานะ: <span id="empStatus">ยังไม่เช็คอิน</span></div>
+        </div>
+
+        <div class="hr"></div>
+        <h4>หน้าที่ / งานวันนี้</h4>
+        <div id="empTasks" style="margin-bottom:8px"></div>
+
+        <div class="hr"></div>
+        <h4>บันทึก/แก้ไขงาน</h4>
+        <label>เพิ่มงานใหม่</label>
+        <input id="newTaskText" placeholder="เช่น เตรียมกาแฟเมนูพิเศษ">
+        <label>มอบหมายให้ (ว่าง = ตัวเอง)</label>
+        <select id="assignToEmp"></select>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnAddTask">เพิ่มงาน</button>
+          <button id="btnEditMode" class="btn-ghost">แก้ไขงาน</button>
+        </div>
+
+        <div class="hr"></div>
+        <h4>บันทึกที่ทำแล้ว</h4>
+        <div id="doneList" class="log"></div>
+
+        <div class="hr"></div>
+        <h4>สรุปผลวันนี้ (จะถูกส่งเมื่อ Check-out)</h4>
+        <div id="todaySummary" class="small muted">ยังไม่มีสรุป</div>
+
+        <div class="hr"></div>
+        <h4>ผลประเมินจากหัวหน้า</h4>
+        <div id="feedbackBox" class="log"></div>
+      </div>
+
+      <!-- Manager Dashboard -->
+      <div id="mgrPanel" class="card" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-weight:800">Manager Dashboard</div>
+            <div class="small muted" id="mgrName"></div>
+          </div>
+          <div>
+            <button id="btnSignOutMgr" class="btn-ghost">Sign out</button>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+        <h4>Inbox: รายงานจากพนักงาน</h4>
+        <div style="display:flex;gap:8px;align-items:center">
+          <label class="small muted">กรองวันที่</label>
+          <input type="date" id="filterDateMgr">
+          <button id="btnFilterReports" class="btn-ghost">กรอง</button>
+        </div>
+        <div id="reportInbox" class="log" style="margin-top:8px"></div>
+
+        <div class="hr"></div>
+        <h4>เป้าหมายประจำวัน (แก้ไขได้) — แสดงใต้แต่ละรายงานของพนักงาน</h4>
+        <div id="goalEditor"></div>
+
+        <div class="hr"></div>
+        <h4>Payroll รายเดือน (ค่าแรง/วัน = ฿200)</h4>
+        <div style="display:flex;gap:8px;align-items:center">
+          <label class="small muted">เลือกเดือน</label>
+          <input type="month" id="payMonth" value="">
+          <button id="btnCalcPayroll" class="btn-ghost">คำนวณ</button>
+        </div>
+        <div id="payrollBox" class="log" style="margin-top:8px"></div>
+
+        <div class="hr"></div>
+        <h4>ตั้งค่า (Wi-Fi gating)</h4>
+        <label>Local token URL</label>
+        <input id="mgrLocalToken">
+        <label>Allowed Public IP / CIDR</label>
+        <input id="mgrAllowedPublic">
+        <div style="display:flex;gap:8px;margin-top:8px"><button id="btnSaveNet" class="btn-ghost">บันทึก</button></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= DEMO SINGLE-FILE APP =================
+ - Client-only demo storing all data in localStorage
+ - Keys used: cb_users, cb_settings, cb_session, cb_reports, cb_feedback, cb_orders
+ - Roles: barista, kitchen, floor, manager
+ - Wage/day = 200; monthly calc with eval bonus
+ - Network gating: try local token / public IP (approx)
+=========================================================*/
+
+/* ---------- storage helpers ---------- */
+const LS = (k,v) => v===undefined ? JSON.parse(localStorage.getItem(k)||'null') : localStorage.setItem(k, JSON.stringify(v));
+
+/* ---------- seed/demo data ---------- */
+function seed(){
+  if(!LS('cb_users')){
+    LS('cb_users', [
+      {id:'E001', pw:'1111', name:'Mai', role:'barista', tasks:[]},
+      {id:'E002', pw:'2222', name:'Nok', role:'kitchen', tasks:[]},
+      {id:'E003', pw:'3333', name:'Ton', role:'floor', tasks:[]},
+      {id:'M001', pw:'MGR', name:'Boss', role:'manager', tasks:[]}
+    ]);
+  }
+  if(!LS('cb_settings')) LS('cb_settings', {localTokenUrl:'', allowedPublic:''});
+  if(!LS('cb_session')) LS('cb_session', null);
+  if(!LS('cb_reports')) LS('cb_reports', []);      // reports from check-out
+  if(!LS('cb_feedback')) LS('cb_feedback', {});   // feedback per empId -> [evals]
+  if(!LS('cb_orders')) LS('cb_orders', []);       // customer orders
+}
+seed();
+
+/* ---------- utils ---------- */
+const $ = id => document.getElementById(id);
+function fmtDate(d=new Date()){ return d.toLocaleDateString('th-TH') + ' ' + d.toLocaleTimeString('th-TH'); }
+function todayStr(){ return new Date().toLocaleDateString('th-TH',{weekday:'long', year:'numeric', month:'long', day:'numeric'}); }
+function toast(msg){ const t=document.createElement('div'); t.textContent=msg; Object.assign(t.style,{position:'fixed',right:16,bottom:16,background:'#0b122b',color:'#fff',padding:'8px 12px',borderRadius:8}); document.body.appendChild(t); setTimeout(()=>t.remove(),1400); }
+
+/* ---------- network gating (approx) ---------- */
+function timeoutFetch(url,ms=2500){return new Promise((res,rej)=>{const id=setTimeout(()=>rej('timeout'),ms); fetch(url,{mode:'no-cors'}).then(r=>{clearTimeout(id);res(true)}).catch(e=>{clearTimeout(id);rej(e)})})}
+async function tryLocal(url){ if(!url) return {ok:false}; try{ await timeoutFetch(url); return {ok:true,method:'local',desc:url}; }catch(e){ return {ok:false,err:e} } }
+async function getPublicIP(){ try{ const r=await fetch('https://api.ipify.org?format=json'); if(!r.ok) throw 0; const j=await r.json(); return j.ip }catch(e){ return null } }
+function ipNum(s){ return s.split('.').reduce((a,n)=>a*256+Number(n),0) }
+function ipAllowed(ip,list){ if(!ip||!list) return false; const parts=list.split(',').map(x=>x.trim()).filter(Boolean); const ipn=ipNum(ip); for(const p of parts){ if(p.includes('/')){ const [net,bits]=p.split('/'); const mask=~((1<<(32-parseInt(bits)))-1)>>>0; if((ipNum(net)&mask)===(ipn&mask)) return true; } else if(p===ip) return true; } return false }
+async function testNetwork(showToast=false){
+  $('loginMsg').textContent='ตรวจเครือข่าย...';
+  const cfg = LS('cb_settings')||{};
+  const lt = await tryLocal(cfg.localTokenUrl||$('localTokenUrl').value.trim());
+  if(lt.ok){ $('loginMsg').textContent='ผ่าน local token'; if(showToast) toast('ผ่าน local token'); return {ok:true,method:'local',desc:cfg.localTokenUrl||$('localTokenUrl').value.trim()} }
+  const ip = await getPublicIP();
+  if(ip){ if(ipAllowed(ip, cfg.allowedPublic||$('allowedPublic').value.trim())){ $('loginMsg').textContent='Public IP ตรงกับรายการ'; if(showToast) toast('ผ่าน Public IP'); return {ok:true,method:'public',desc:ip} else $('loginMsg').textContent=`IP: ${ip} (ไม่ตรง)`}}
+  $('loginMsg').textContent='ไม่ผ่านเครือข่ายที่อนุญาต'; if(showToast) toast('ไม่ผ่านเครือข่าย'); return {ok:false}
+}
+
+/* ---------- UI population ---------- */
+function populateLoginList(){
+  const users = LS('cb_users')||[];
+  const sel = $('loginEmp'); sel.innerHTML='';
+  users.forEach(u=> sel.appendChild(new Option(`${u.name} (${u.id}) — ${u.role}`, u.id)));
+}
+populateLoginList();
+$('localTokenUrl').value = (LS('cb_settings')||{}).localTokenUrl || '';
+$('allowedPublic').value = (LS('cb_settings')||{}).allowedPublic || '';
+
+/* ---------- LOGIN ---------- */
+$('btnNetTest').addEventListener('click', ()=> testNetwork(true));
+$('btnLogin').addEventListener('click', async ()=>{
+  const id = $('loginEmp').value, pw = $('loginPw').value||'';
+  const users = LS('cb_users')||[], u = users.find(x=>x.id===id && x.pw===pw);
+  if(!u){ $('loginMsg').textContent='รหัสไม่ถูกต้อง'; return; }
+  // save settings
+  const scfg = { localTokenUrl:$('localTokenUrl').value.trim(), allowedPublic:$('allowedPublic').value.trim() }; LS('cb_settings', scfg);
+  const gate = await testNetwork(true);
+  if(!gate.ok){ $('loginMsg').textContent='ปฏิเสธการเข้า: เครือข่ายไม่อนุญาต'; return; }
+  // create session
+  const sess = { id:u.id, name:u.name, role:u.role, loginAt:new Date().toISOString(), networkDesc: gate.desc||gate.method };
+  LS('cb_session', sess);
+  $('loginPw').value='';
+  renderByRole();
+});
+
+/* ---------- Sign out ---------- */
+$('btnSignOut').addEventListener('click', ()=>{ LS('cb_session', null); renderByRole(); });
+$('btnSignOutMgr').addEventListener('click', ()=>{ LS('cb_session', null); renderByRole(); });
+
+/* ---------- Add order (customer) ---------- */
+$('btnPlaceOrder').addEventListener('click', ()=>{
+  const menu = $('menuSelect').value, customer = $('custName').value.trim() || 'ลูกค้า';
+  const role = $('assignRole').value;
+  // create order and assign to first available employee with that role
+  const users = LS('cb_users')||[]; const assignee = users.find(u=>u.role===role && u.id!=='M001');
+  const order = { id:'O'+Date.now(), menu, customer, role, assignedTo: assignee?assignee.id:null, time:new Date().toISOString(), status:'open' };
+  const orders = LS('cb_orders')||[]; orders.unshift(order); LS('cb_orders', orders);
+  // also create a task for assigned employee for today
+  if(assignee){ addTaskToEmployee(assignee.id, `Order: ${menu} (ลูกค้า: ${customer})`, {fromOrder:order.id}); toast('สั่งเรียบร้อย งานถูกสร้างให้ '+assignee.name); } else { toast('ไม่มีพนักงานในบทบาทนั้น'); }
+  renderOrders(); renderEmployee(); renderManager();
+});
+
+/* ---------- Task functions ---------- */
+function addTaskToEmployee(empId, text, meta){
+  const users = LS('cb_users')||[]; const u = users.find(x=>x.id===empId);
+  if(!u) return;
+  u.tasks = u.tasks||[];
+  const tid = 'T'+Date.now();
+  u.tasks.unshift({ id:tid, text, createdAt:new Date().toISOString(), meta:meta||{}, done:false, doneAt:null });
+  // save users
+  LS('cb_users', users);
+  // if employee active session, also add to cb_session tasks if matches
+  const sess = LS('cb_session'); if(sess && sess.id===empId){ sess.tasks = sess.tasks||[]; sess.tasks.unshift({ id:tid, text, meta:meta||{}, done:false }); LS('cb_session', sess); }
+}
+
+/* ---------- Render orders ---------- */
+function renderOrders(){
+  const orders = LS('cb_orders')||[];
+  // not shown separately in UI now; manager can see orders in reports
+}
+
+/* ---------- Employee dashboard ---------- */
+function renderEmployee(){
+  const s = LS('cb_session');
+  if(!s || s.role==='manager'){ $('empPanel').style.display='none'; return; }
+  $('empPanel').style.display='block';
+  $('mgrPanel').style.display='none';
+  $('empTitle').textContent = `${s.name} (${s.id})`;
+  $('empRole').textContent = `ตำแหน่ง: ${s.role}`;
+  $('todayStr').textContent = `วันนี้: ${todayStr()}`;
+  $('netBadge').textContent = `เครือข่าย: ${s.networkDesc}`;
+  // load user's tasks (from cb_users tasks) and today's items (we treat all tasks as today's)
+  const users = LS('cb_users')||[]; const u = users.find(x=>x.id===s.id);
+  const container = $('empTasks'); container.innerHTML='';
+  (u.tasks||[]).forEach(t=>{
+    const div = document.createElement('div'); div.className='task';
+    div.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+      <div><strong>${t.text}</strong><div class="small muted">id:${t.id}${t.meta?.fromOrder? ' • order:'+t.meta.fromOrder:''}</div></div>
+      <div style="text-align:right">
+        <button class="btn-ghost" data-act="mark" data-id="${t.id}">${t.done? 'ย้อนสถานะ':'ทำเสร็จ'}</button>
+        <button class="btn-ghost" data-act="edit" data-id="${t.id}">แก้ไข</button>
+      </div>
+    </div>`;
+    container.appendChild(div);
+  });
+  // done list
+  const done = (u.tasks||[]).filter(t=>t.done).map(t=>`${t.text} (${t.doneAt? new Date(t.doneAt).toLocaleTimeString() : ''})`);
+  $('doneList').innerHTML = done.length ? done.map(d=>`<div>${d}</div>`).join('') : '<div class="small muted">ยังไม่มีงานทำเสร็จ</div>';
+  // feedback box
+  const fb = LS('cb_feedback')||{}; const myfb = fb[s.id]||[]; $('feedbackBox').innerHTML = myfb.length ? myfb.map(f=>`<div style="margin-bottom:8px"><strong>จาก ${f.managerName}</strong><div class="small muted">${new Date(f.dateISO).toLocaleString()}</div><div>${f.suggestion}</div></div>`).join('') : '<div class="small muted">ยังไม่มีผลประเมิน</div>';
+  // today summary if exists in reports (last report by this emp for today)
+  const reports = LS('cb_reports')||[]; const myReport = reports.find(r=>r.empId===s.id && (new Date(r.dateISO)).toDateString()===new Date().toDateString());
+  $('todaySummary').innerHTML = myReport ? myReport.summary : 'ยังไม่มีสรุปสำหรับวันนี้';
+}
+
+/* handle mark/edit task clicks */
+document.body.addEventListener('click', async (ev)=>{
+  const act = ev.target?.dataset?.act;
+  const id = ev.target?.dataset?.id;
+  if(!act || !id) return;
+  const sess = LS('cb_session'); if(!sess) return;
+  const users = LS('cb_users')||[]; const u = users.find(x=>x.id===sess.id);
+  const t = u.tasks.find(x=>x.id===id);
+  if(act==='mark'){
+    t.done = !t.done; t.doneAt = t.done ? new Date().toISOString() : null;
+    LS('cb_users', users); LS('cb_session', LS('cb_session')); renderEmployee(); // update
+    if(t.done){
+      toast('ทำงานสำเร็จแล้ว — จะนับในการสรุปเมื่อ Check-out');
+    } else {
+      toast('ย้อนสถานะงานเป็นยังไม่เสร็จ');
+    }
+  } else if(act==='edit'){
+    const newText = prompt('แก้ไขข้อความงาน:', t.text);
+    if(newText!==null){ t.text = newText; LS('cb_users', users); renderEmployee(); toast('แก้ไขแล้ว'); }
+  }
+});
+
+/* ---------- Add task UI ---------- */
+$('assignToEmp').innerHTML = ''; (LS('cb_users')||[]).forEach(u=> $('assignToEmp').appendChild(new Option(`${u.name} (${u.id})`, u.id)));
+$('btnAddTask').addEventListener('click', ()=>{
+  const text = $('newTaskText').value.trim(); if(!text) return alert('กรอกข้อความงาน');
+  const assignTo = $('assignToEmp').value || (LS('cb_session')?.id);
+  addTaskToEmployee(assignTo, text);
+  $('newTaskText').value=''; toast('เพิ่มงานแล้ว'); renderEmployee(); renderManager();
+});
+
+/* ---------- Check-in / Check-out for employee ---------- */
+$('btnCheckInEmp').addEventListener('click', ()=>{
+  const sess = LS('cb_session'); if(!sess) return;
+  sess.checkedIn = true; sess.checkedInAt = new Date().toISOString(); LS('cb_session', sess); $('empStatus').textContent = 'Checked-in';
+  toast('Checked-in เรียบร้อย');
+});
+$('btnCheckOutEmp').addEventListener('click', ()=>{
+  const sess = LS('cb_session'); if(!sess) return;
+  // build per-task summary and overall
+  const users = LS('cb_users')||[]; const u = users.find(x=>x.id===sess.id);
+  const per = (u.tasks||[]).map(t=> ({ text:t.text, done: t.done?1:0 }));
+  const doneCount = per.filter(p=>p.done).length;
+  const total = per.length;
+  const summary = `สรุปโดย ${sess.name} (${sess.id})\nงานทั้งหมด: ${total}\nงานที่ทำเสร็จ: ${doneCount}\nรายละเอียด:\n${per.map(p=>'- '+p.text + ' → ' + (p.done? 'เสร็จ':'ไม่เสร็จ')).join('\n')}`;
+  // push report
+  const reports = LS('cb_reports')||[];
+  reports.unshift({ id:'R'+Date.now(), dateISO:new Date().toISOString(), empId:sess.id, empName:sess.name, role:sess.role, summary, evaluated:false, managerConfirm:false });
+  LS('cb_reports', reports);
+  // clear session tasks? keep tasks but mark; clear session
+  LS('cb_session', null);
+  renderByRole();
+  toast('Check-out แล้ว ส่งสรุปไปหัวหน้าเรียบร้อย');
+});
+
+/* ---------- Manager: render inbox & goals & payroll ---------- */
+function renderManager(){
+  const s = LS('cb_session'); if(!s || s.role!=='manager') return;
+  $('mgrPanel').style.display='block'; $('empPanel').style.display='none';
+  $('mgrName').textContent = `${s.name} (${s.id}) • เครือข่าย: ${s.networkDesc}`;
+  // reports
+  const filter = $('filterDateMgr').value; const reports = LS('cb_reports')||[];
+  const list = filter ? reports.filter(r=> new Date(r.dateISO).toISOString().slice(0,10)===filter) : reports;
+  $('reportInbox').innerHTML = list.map(r=>`
+    <div style="border:1px solid var(--line);padding:8px;margin-bottom:8px;border-radius:8px;background:#fff">
+      <div style="font-weight:700">${r.empName} (${r.empId}) — ${new Date(r.dateISO).toLocaleDateString('th-TH')} ${new Date(r.dateISO).toLocaleTimeString()}</div>
+      <div class="small muted">ตำแหน่ง: ${r.role}</div>
+      <div style="margin-top:6px;white-space:pre-wrap">${r.summary}</div>
+      <div style="margin-top:8px">
+        <button class="btn-ghost" data-act="viewReport" data-id="${r.id}">ดู / ประเมิน</button>
+        <button class="btn-ghost" data-act="confirmReport" data-id="${r.id}">${r.managerConfirm? 'ยืนยันแล้ว':'ยืนยันว่าจบงาน'}</button>
+      </div>
+      <div id="goalBox_${r.empId}" style="margin-top:8px"></div>
+    </div>
+  `).join('') || '<div class="small muted">ยังไม่มีสรุป</div>';
+  // goal editor area per employee under reports
+  renderGoalEditor();
+}
+
+/* manager actions on reports */
+document.body.addEventListener('click', ev=>{
+  const act = ev.target?.dataset?.act, id = ev.target?.dataset?.id;
+  if(!act) return;
+  if(act==='viewReport'){
+    const reports = LS('cb_reports')||[]; const r = reports.find(x=>x.id===id);
+    if(!r) return alert('ไม่พบรายงาน');
+    // open prompt for evaluation
+    const score = prompt('ให้คะแนนผลงาน (1-5):','4');
+    const advice = prompt('ข้อเสนอแนะ / คำแนะนำ:','ทำดีแล้ว เพิ่มความรวดเร็ว');
+    if(score){
+      // save feedback for employee
+      const fb = LS('cb_feedback')||{}; fb[r.empId]=fb[r.empId]||[]; fb[r.empId].unshift({ dateISO:new Date().toISOString(), managerId: LS('cb_session').id, managerName:LS('cb_session').name, score: Number(score), suggestion: advice || ''}); LS('cb_feedback', fb);
+      // mark report evaluated
+      r.evaluated = true; const reports2 = LS('cb_reports')||[]; const idx = reports2.findIndex(x=>x.id===r.id); if(idx>-1){ reports2[idx]=r; LS('cb_reports', reports2); }
+      toast('ส่งผลประเมินให้พนักงานแล้ว');
+      renderManager();
+    }
+  } else if(act==='confirmReport'){
+    const reports = LS('cb_reports')||[]; const idx = reports.findIndex(x=>x.id===id); if(idx>-1){ reports[idx].managerConfirm = !reports[idx].managerConfirm; LS('cb_reports', reports); toast('อัพเดตสถานะยืนยัน'); renderManager(); }
+  }
+});
+
+/* ---------- Goals editor (manager can set targets per employee) ---------- */
+function renderGoalEditor(){
+  const users = LS('cb_users')||[]; const box = $('goalEditor'); box.innerHTML='';
+  users.forEach(u=>{
+    if(u.role==='manager') return;
+    const div = document.createElement('div'); div.className='task';
+    const goalKey = 'goal_'+u.id;
+    const cur = LS(goalKey) || '';
+    div.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${u.name} (${u.id})</strong><div class="small muted">${u.role}</div></div><div><button class="btn-ghost" data-act="saveGoal" data-id="${u.id}">บันทึกเป้าหมาย</button></div></div>
+      <div style="margin-top:8px"><textarea id="goalInput_${u.id}" placeholder="พิมพ์เป้าหมายวันนี้">${cur}</textarea></div>`;
+    box.appendChild(div);
+    // under each report area also show this goal (manager requested)
+    const goalBox = document.getElementById('goalBox_'+u.id); if(goalBox) goalBox.innerHTML = `<div class="small muted">เป้าหมายปัจจุบัน: ${cur || '- ยังไม่ได้กำหนด -'}</div>`;
+  });
+}
+/* handler to save goal */
+document.body.addEventListener('click', ev=>{
+  if(ev.target?.dataset?.act==='saveGoal'){
+    const id = ev.target.dataset.id;
+    const val = document.getElementById('goalInput_'+id).value.trim();
+    LS('goal_'+id, val);
+    toast('บันทึกเป้าหมายให้ '+id);
+    renderManager();
+  }
+});
+
+/* ---------- Payroll calculation ---------- */
+$('btnCalcPayroll').addEventListener('click', ()=>{
+  const month = $('payMonth').value; if(!month) return alert('เลือกเดือน');
+  // month format YYYY-MM
+  const [y,m] = month.split('-').map(Number);
+  const reports = LS('cb_reports')||[]; const users = LS('cb_users')||[];
+  const wagePerDay = 200;
+  const payroll = users.map(u=>{
+    // count distinct days with a report (as proxy for worked day)
+    const days = new Set(reports.filter(r=>r.empId===u.id).map(r=> new Date(r.dateISO).toISOString().slice(0,10) ));
+    // keep only days in month
+    let count = 0;
+    days.forEach(d=>{
+      const dt = new Date(d+'T00:00:00'); if(dt.getFullYear()===y && (dt.getMonth()+1)===m) count++;
+    });
+    const base = count * wagePerDay;
+    // evaluation bonus: average score in month
+    const fbAll = LS('cb_feedback')||{}; const fb = (fbAll[u.id]||[]).filter(f=>{ const dt=new Date(f.dateISO); return dt.getFullYear()===y && (dt.getMonth()+1)===m; });
+    const avgScore = fb.length ? (fb.reduce((a,b)=>a+b.score,0)/fb.length) : 0;
+    const bonus = avgScore>=4 ? Math.round(base*0.10) : 0; // 10% if avg>=4
+    return { empId:u.id, name:u.name, days:count, base, avgScore: avgScore.toFixed(2), bonus, total: base+bonus };
+  });
+  $('payrollBox').innerHTML = payroll.map(p=>`<div style="border:1px solid var(--line);padding:8px;margin-bottom:8px;border-radius:8px"><strong>${p.name} (${p.empId})</strong><div class="small muted">วันทำงาน: ${p.days} • ค่าแรงฐาน: ฿${p.base} • โบนัส: ฿${p.bonus} • รวม: ฿${p.total} • คะแนนเฉลี่ย: ${p.avgScore}</div></div>`).join('') || '<div class="small muted">ไม่มีข้อมูล</div>';
+});
+
+/* ---------- Save network settings ---------- */
+$('btnSaveNet').addEventListener('click', ()=>{ const s=LS('cb_settings')||{}; s.localTokenUrl=$('mgrLocalToken').value.trim(); s.allowedPublic=$('mgrAllowedPublic').value.trim(); LS('cb_settings', s); toast('บันทึกการตั้งค่า'); });
+
+/* ---------- Render Router by role ---------- */
+function renderByRole(){
+  const sess = LS('cb_session');
+  if(!sess){ // show login / hide dashboards
+    $('empPanel').style.display='none'; $('mgrPanel').style.display='none'; return;
+  }
+  if(sess.role==='manager'){ $('mgrPanel').style.display='block'; $('empPanel').style.display='none'; renderManager(); } else { $('empPanel').style.display='block'; $('mgrPanel').style.display='none'; renderEmployee(); }
+}
+
+/* ---------- Seed button and clear ---------- */
+$('btnSeed').addEventListener('click', ()=>{ seed(); populateLoginList(); $('assignToEmp').innerHTML=''; (LS('cb_users')||[]).forEach(u=> $('assignToEmp').appendChild(new Option(`${u.name} (${u.id})`, u.id))); toast('เติมข้อมูลตัวอย่างแล้ว'); renderByRole(); });
+$('btnSaveNet').addEventListener('click', ()=>{ /* handled above */ });
+
+/* ---------- Manager filter ---------- */
+$('btnFilterReports').addEventListener('click', ()=> renderManager());
+
+/* ---------- initial UI init ---------- */
+(function init(){
+  // populate assignTo list
+  $('assignToEmp').innerHTML=''; (LS('cb_users')||[]).forEach(u=> $('assignToEmp').appendChild(new Option(`${u.name} (${u.id})`, u.id)));
+  // set mgr settings fields
+  const cfg = LS('cb_settings')||{}; $('mgrLocalToken').value = cfg.localTokenUrl || ''; $('mgrAllowedPublic').value = cfg.allowedPublic || '';
+  renderByRole();
+})();
+
+</script>
+</body>
+</html>
